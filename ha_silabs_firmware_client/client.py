@@ -56,6 +56,16 @@ class FirmwareUpdateClient:
             key=lambda r: Version(r["tag_name"]),
             reverse=True,
         )
+
+        if not sorted_releases:
+            # The releases API occasionally answers with an empty list. Keep serving
+            # the previous manifest rather than leaving the caller with nothing.
+            if self._manifest is not None:
+                _LOGGER.debug("No releases found, reusing the previous manifest")
+                return self._manifest
+
+            raise ManifestMissing("No GitHub releases found")
+
         obj = sorted_releases[0]
 
         release_url = obj["html_url"]

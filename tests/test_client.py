@@ -174,6 +174,31 @@ async def test_manifest_missing_falls_back_to_cache(start_server: StartServer) -
         assert new_manifest.html_url == URL(f"{RELEASE_TAG_URL}/v2026.03.01")
 
 
+async def test_no_releases(start_server: StartServer) -> None:
+    """Test an empty release list raises ManifestMissing."""
+    server = await start_server([])
+
+    async with ClientSession() as session:
+        client = FirmwareUpdateClient(str(server.make_url("/releases")), session)
+
+        with pytest.raises(ManifestMissing):
+            await client.async_update_data()
+
+
+async def test_no_releases_falls_back_to_cache(start_server: StartServer) -> None:
+    """Test an empty release list reuses the last manifest."""
+    releases = copy.deepcopy(GITHUB_RELEASES)
+    server = await start_server(releases)
+
+    async with ClientSession() as session:
+        client = FirmwareUpdateClient(str(server.make_url("/releases")), session)
+        manifest = await client.async_update_data()
+
+        # GitHub briefly answers with an empty list
+        releases.clear()
+        assert await client.async_update_data() is manifest
+
+
 async def test_fetch_firmware(start_server: StartServer) -> None:
     """Test fetching firmware."""
     firmware = b"Test firmware"
